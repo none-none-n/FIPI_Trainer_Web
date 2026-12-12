@@ -1,0 +1,11 @@
+node_modules/
+dist/
+release/
+config.json
+data/progress.db
+data/complaints/
+*.log
+*.zip
+*.bak
+tmp-*.mjs
+.DS_Store
