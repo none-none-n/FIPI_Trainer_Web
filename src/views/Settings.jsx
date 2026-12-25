@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Download, ExternalLink, FolderOpen, RotateCcw, Send, Trash2 } from 'lucide-react'
+import { Check, Download, ExternalLink, FolderOpen, Send } from 'lucide-react'
 import { THEMES } from '../lib/constants'
 
 const PREVIEW = {
@@ -38,28 +38,25 @@ export default function Settings({
   complaintEmail,
   paths,
   version,
-  onReset,
   onShowWelcome,
   onToast,
 }) {
   const [name, setName] = useState(config.learnerName || '')
   const [busy, setBusy] = useState(false)
 
-  const reset = async () => {
-    if (!window.confirm('Сбросить весь прогресс, избранное и историю ошибок? Это действие нельзя отменить.')) return
-    setBusy(true)
-    try {
-      const payload = await window.api.resetProgress()
-      onReset?.(payload)
-      onToast?.('Прогресс сброшен')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const exportExcel = async () => {
     const result = await window.api.exportExcel()
     if (result?.ok) onToast?.(`Экспортировано: ${result.path}`)
+  }
+
+  const share = async () => {
+    setBusy(true)
+    try {
+      const result = await window.api.shareReport(config.learnerName)
+      if (result?.ok) onToast?.(`Файл сохранён: ${result.path}`)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -150,8 +147,20 @@ export default function Settings({
               <button className="btn" onClick={exportExcel}>
                 <Download size={15} /> Экспорт в Excel
               </button>
-              <button className="btn btn-danger" onClick={reset} disabled={busy}>
-                <Trash2 size={15} /> {busy ? 'Сброс…' : 'Сбросить прогресс'}
+            </div>
+          </div>
+
+          <div className="card card-pad">
+            <h3 className="section-title">Статистика для преподавателя</h3>
+            <p className="section-sub">
+              Сохраняется зашифрованный файл .ege18. Открыть его может только приложение преподавателя.
+            </p>
+            <div className="modal-note">
+              Имя в файле: {config.learnerName || 'не указано — задайте его в блоке «Профиль» выше'}
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <button className="btn btn-primary" onClick={share} disabled={busy || !config.learnerName}>
+                <Send size={15} /> {busy ? 'Готовим файл…' : 'Сохранить файл для преподавателя'}
               </button>
             </div>
           </div>

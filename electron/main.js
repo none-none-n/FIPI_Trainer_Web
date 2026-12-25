@@ -9,6 +9,7 @@ const data = require('./data')
 const db = require('./db')
 const { buildStats } = require('./stats')
 const { exportStats } = require('./exporter')
+const { buildReport, encryptForTeacher } = require('./report')
 
 const DEFAULT_CONFIG = {
   theme: 'light',
@@ -26,7 +27,7 @@ const CONTACTS = [
   { name: 'Елизавета Марсельевна', kind: 'Telegram', url: 'https://t.me/phiseliz' },
   { name: 'Курс на Stepik', kind: 'Stepik', url: 'https://stepik.org/course/229521/promo' },
 ]
-const COMPLAINT_EMAIL = 'скоро'
+const COMPLAINT_EMAIL = 'supphysege@gmail.com'
 
 let mainWindow = null
 
@@ -197,9 +198,20 @@ function registerIpc() {
     return true
   })
 
-  ipcMain.handle('db:reset', async () => {
-    db.resetProgress()
-    return bootstrapPayload()
+  ipcMain.handle('report:share', async (_event, name) => {
+    const student = String(name || '').trim().slice(0, 60)
+    if (!student) return { ok: false, reason: 'no-name' }
+    const envelope = encryptForTeacher(buildReport(student))
+    const stamp = new Date().toISOString().slice(0, 10)
+    const safe = student.replace(/[^\wА-Яа-яЁё-]+/g, '_')
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Статистика для преподавателя',
+      defaultPath: path.join(app.getPath('documents'), `статистика_${safe}_${stamp}.ege18`),
+      filters: [{ name: 'Статистика ЕГЭ 18', extensions: ['ege18'] }],
+    })
+    if (result.canceled || !result.filePath) return { ok: false }
+    fs.writeFileSync(result.filePath, JSON.stringify(envelope), 'utf8')
+    return { ok: true, path: result.filePath }
   })
 
   ipcMain.handle('export:excel', async () => {

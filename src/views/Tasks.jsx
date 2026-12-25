@@ -5,7 +5,8 @@ import useResizableList from '../lib/useResizableList'
 
 const TYPES = ['Все типы', 'Краткий ответ', 'Выбор ответа', 'Множественный выбор', 'Соответствие']
 const LEVELS = ['Все уровни', 'базовый', 'повышенный']
-const SORTS = ['По номеру', 'По теме', 'По уровню', 'По числу ошибок']
+const RANDOM_SORT = 'Случайный порядок'
+const SORTS = ['По номеру', 'По теме', 'По уровню', 'По числу ошибок', RANDOM_SORT]
 
 const PRESETS = {
   bank: { title: 'Банк заданий', subtitle: 'задания ФИПИ · фильтры, поиск и тренировка' },
@@ -39,6 +40,7 @@ export default function Tasks({
   const [level, setLevel] = useState('Все уровни')
   const [status, setStatus] = useState('Любой статус')
   const [sort, setSort] = useState('По номеру')
+  const [shuffleKey, setShuffleKey] = useState(0)
   const [search, setSearch] = useState(initialSearch)
   const [showFilters, setShowFilters] = useState(false)
   const [limit, setLimit] = useState(100)
@@ -65,6 +67,20 @@ export default function Tasks({
     }
     return tasks.filter((t) => !t.isExtra)
   }, [tasks, favorites, statusMap, preset])
+
+  const randomRank = useMemo(() => {
+    const uids = base.map((t) => t.uid)
+    for (let i = uids.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[uids[i], uids[j]] = [uids[j], uids[i]]
+    }
+    return new Map(uids.map((uid, index) => [uid, index]))
+  }, [shuffleKey, tasks, preset])
+
+  const chooseSort = (value) => {
+    setSort(value)
+    if (value === RANDOM_SORT) setShuffleKey((key) => key + 1)
+  }
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -100,10 +116,11 @@ export default function Tasks({
       if (sort === 'По теме') return (a.themes?.[0] || '').localeCompare(b.themes?.[0] || '', 'ru')
       if (sort === 'По уровню') return levelRank(a.level) - levelRank(b.level)
       if (sort === 'По числу ошибок') return (stB?.wrong || 0) - (stA?.wrong || 0)
+      if (sort === RANDOM_SORT) return (randomRank.get(a.uid) ?? 0) - (randomRank.get(b.uid) ?? 0)
       return (a.number ?? 999) - (b.number ?? 999)
     })
     return list
-  }, [base, number, theme, type, level, status, sort, search, statusMap, favorites])
+  }, [base, number, theme, type, level, status, sort, search, statusMap, favorites, randomRank])
 
   useEffect(() => setLimit(100), [preset, number, theme, type, level, status, sort, search])
 
@@ -226,7 +243,7 @@ export default function Tasks({
             )}
             <div className="filter-field">
               <label>Сортировка</label>
-              <select className="select" value={sort} onChange={(event) => setSort(event.target.value)}>
+              <select className="select" value={sort} onChange={(event) => chooseSort(event.target.value)}>
                 {SORTS.map((item) => (
                   <option key={item}>{item}</option>
                 ))}

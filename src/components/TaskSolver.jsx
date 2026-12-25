@@ -28,7 +28,7 @@ export default function TaskSolver({
   onFavorite,
   onFinished,
   onToast,
-  complaintEmail = 'скоро',
+  complaintEmail = 'supphysege@gmail.com',
   title,
   subtitle,
 }) {

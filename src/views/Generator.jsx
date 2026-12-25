@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, Dices, Save, Play } from 'lucide-react'
 import TaskSolver from '../components/TaskSolver'
 
-const SORTS = ['Краткий ответ', 'Выбор ответа', 'Множественный выбор', 'Соответствие']
+const NUMBERS = Array.from({ length: 20 }, (_, i) => i + 1)
 
 export default function Generator({
   tasks,
@@ -16,39 +16,20 @@ export default function Generator({
   onVariants,
 }) {
   const main = useMemo(() => tasks.filter((t) => !t.isExtra), [tasks])
-  const themes = useMemo(
-    () => [...new Set(main.flatMap((t) => t.themes || []))].sort((a, b) => a.localeCompare(b, 'ru')),
-    [main]
-  )
-  const [count, setCount] = useState(10)
-  const [number, setNumber] = useState('')
-  const [theme, setTheme] = useState('')
-  const [type, setType] = useState('')
-  const [level, setLevel] = useState('')
   const [session, setSession] = useState(null)
   const [saving, setSaving] = useState(false)
 
-  const buildPool = () => {
-    let pool = main
-    if (number) pool = pool.filter((t) => t.number === Number(number))
-    if (theme) pool = pool.filter((t) => (t.themes || []).includes(theme))
-    if (type) pool = pool.filter((t) => t.answerType === type)
-    if (level) pool = pool.filter((t) => t.level === level)
-    return pool
-  }
-
   const generate = () => {
-    const pool = buildPool()
-    if (!pool.length) {
-      onToast?.('Под выбранные фильтры нет заданий')
+    const list = []
+    for (const number of NUMBERS) {
+      const pool = main.filter((t) => t.number === number)
+      if (pool.length) list.push(pool[Math.floor(Math.random() * pool.length)])
+    }
+    if (!list.length) {
+      onToast?.('В банке нет заданий с номерами 1–20')
       return
     }
-    const copy = [...pool]
-    for (let i = copy.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[copy[i], copy[j]] = [copy[j], copy[i]]
-    }
-    setSession({ name: 'Сгенерированный вариант', tasks: copy.slice(0, Math.min(count, copy.length)), variantId: null })
+    setSession({ name: 'Вариант 1–20', tasks: list, variantId: null })
   }
 
   const saveVariant = async () => {
@@ -116,67 +97,20 @@ export default function Generator({
       <div className="page-head">
         <div>
           <h1>Генератор варианта</h1>
-          <p>Случайная выборка от 1 до 100 заданий с фильтрами</p>
+          <p>Вариант из 20 заданий: по одному случайному заданию с номерами 1–20, по порядку</p>
         </div>
       </div>
 
       <div className="grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 16, alignItems: 'start' }}>
         <div className="card card-pad">
-          <h3 className="section-title">Параметры варианта</h3>
-          <div className="filter-body" style={{ gridTemplateColumns: '1fr 1fr', marginTop: 10 }}>
-            <div className="filter-field">
-              <label>Количество заданий</label>
-              <input
-                className="input"
-                type="number"
-                min="1"
-                max="100"
-                value={count}
-                onChange={(event) => setCount(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
-              />
-            </div>
-            <div className="filter-field">
-              <label>Номер задания</label>
-              <select className="select" value={number} onChange={(event) => setNumber(event.target.value)}>
-                <option value="">Любой</option>
-                {Array.from({ length: 20 }, (_, i) => i + 1).map((num) => (
-                  <option key={num} value={num}>{num}</option>
-                ))}
-              </select>
-            </div>
-            <div className="filter-field">
-              <label>Тема КЭС</label>
-              <select className="select" value={theme} onChange={(event) => setTheme(event.target.value)}>
-                <option value="">Все темы</option>
-                {themes.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </select>
-            </div>
-            <div className="filter-field">
-              <label>Тип ответа</label>
-              <select className="select" value={type} onChange={(event) => setType(event.target.value)}>
-                <option value="">Все типы</option>
-                {SORTS.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </div>
-            <div className="filter-field">
-              <label>Уровень</label>
-              <select className="select" value={level} onChange={(event) => setLevel(event.target.value)}>
-                <option value="">Все уровни</option>
-                <option value="базовый">базовый</option>
-                <option value="повышенный">повышенный</option>
-              </select>
-            </div>
-            <div className="filter-field" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn btn-primary" onClick={generate}>
-                <Dices size={16} /> Сгенерировать
-              </button>
-            </div>
+          <h3 className="section-title">Новый вариант</h3>
+          <p className="section-sub">Каждый вариант содержит задания с 1 по 20 из банка ФИПИ.</p>
+          <div className="modal-note">В банке для номеров 1–20: {main.filter((t) => t.number >= 1 && t.number <= 20).length} заданий</div>
+          <div style={{ marginTop: 12 }}>
+            <button className="btn btn-primary" onClick={generate}>
+              <Dices size={16} /> Сгенерировать вариант
+            </button>
           </div>
-          <div className="modal-note">В пуле: {buildPool().length} заданий</div>
         </div>
 
         <div className="card card-pad">

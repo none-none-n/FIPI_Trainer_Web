@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   toggleFavorite: (uid) => ipcRenderer.invoke('favorite:toggle', uid),
   getStats: () => ipcRenderer.invoke('stats:get'),
   addUsage: (seconds) => ipcRenderer.invoke('usage:add', seconds),
-  resetProgress: () => ipcRenderer.invoke('db:reset'),
+  shareReport: (name) => ipcRenderer.invoke('report:share', name),
   exportExcel: () => ipcRenderer.invoke('export:excel'),
   createVariant: (payload) => ipcRenderer.invoke('variant:create', payload),
   listVariants: () => ipcRenderer.invoke('variant:list'),

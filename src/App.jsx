@@ -170,11 +170,6 @@ export default function App() {
     }
   }
 
-  const onReset = (payload) => {
-    setBoot(payload)
-    applyPayload(payload)
-  }
-
   const closeWelcome = () => {
     setWelcome(false)
     setConfig({ welcomeSeen: true })
@@ -271,7 +266,6 @@ export default function App() {
         complaintEmail={boot.complaintEmail}
         paths={boot.paths}
         version={boot.version}
-        onReset={onReset}
         onShowWelcome={() => setWelcome(true)}
         onToast={showToast}
       />

@@ -14,10 +14,9 @@ function isoDay(date = new Date()) {
   return `${y}-${m}-${d}`
 }
 
-function isoNow() {
-  const d = new Date()
+function isoNow(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0')
-  return `${isoDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  return `${isoDay(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
 function persist() {
@@ -126,6 +125,12 @@ async function open() {
       day TEXT PRIMARY KEY,
       seconds REAL NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS usage_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      start TEXT NOT NULL,
+      end TEXT NOT NULL,
+      sec REAL NOT NULL
+    );
   `)
   persist()
   return db
@@ -233,10 +238,29 @@ function addUsage(seconds) {
   const day = isoDay()
   const value = Math.max(0, Number(seconds) || 0)
   if (!value) return
+  const end = new Date()
+  const start = new Date(end.getTime() - value * 1000)
   run(
     'INSERT INTO usage (day, seconds) VALUES (?,?) ON CONFLICT(day) DO UPDATE SET seconds = seconds + excluded.seconds',
     [day, value]
   )
+  run('INSERT INTO usage_log (start, end, sec) VALUES (?,?,?)', [isoNow(start), isoNow(end), value])
+}
+
+function usageLog() {
+  return rows('SELECT start, end, sec FROM usage_log ORDER BY id ASC')
+}
+
+function variantSessions() {
+  return rows(`
+    SELECT variant_id,
+           MIN(ts) AS start,
+           MAX(ts) AS end,
+           COUNT(*) AS answered,
+           SUM(correct) AS correct
+    FROM attempts WHERE variant_id IS NOT NULL
+    GROUP BY variant_id ORDER BY start ASC
+  `)
 }
 
 function allAttempts() {
@@ -287,11 +311,6 @@ function variantProgress() {
   return result
 }
 
-function resetProgress() {
-  db.run('DELETE FROM attempts; DELETE FROM favorites; DELETE FROM variants; DELETE FROM usage;')
-  schedulePersist()
-}
-
 module.exports = {
   open,
   addAttempt,
@@ -301,13 +320,14 @@ module.exports = {
   dailyMap,
   usageMap,
   addUsage,
+  usageLog,
   allAttempts,
+  variantSessions,
   getSetting,
   setSetting,
   createVariant,
   listVariants,
   variantProgress,
-  resetProgress,
   isoDay,
   persist,
 }
