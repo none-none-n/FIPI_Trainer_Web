@@ -14,14 +14,7 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import useResizableList from '../lib/useResizableList'
 import { answersMatch } from '../lib/answers'
-import course from '../theory/course.json'
 
-const lessonFiles = import.meta.glob('../theory/lessons/*.html', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
-const lessonHtml = (file) => lessonFiles[`../theory/lessons/${file}`] || ''
 
 const PROGRESS_KEY = 'fipi.theory.progress'
 const LAST_KEY = 'fipi.theory.last'
@@ -187,16 +180,16 @@ function renderMath(root) {
   }
 }
 
-export default function Theory({ onToast }) {
+export default function Theory({ course, onToast }) {
   const { listWidth, setListCollapsed, collapsed, narrow, startResize } =
     useResizableList('fipi.theory')
 
   const allLessons = useMemo(
     () =>
       course.sections.flatMap((section) =>
-        section.lessons.map((lesson) => ({ ...lesson, section, html: lessonHtml(lesson.file) }))
+        section.lessons.map((lesson) => ({ ...lesson, section }))
       ),
-    []
+    [course]
   )
 
   const [progress, setProgress] = useState(readProgress)
@@ -229,12 +222,12 @@ export default function Theory({ onToast }) {
       .map((section) => ({
         ...section,
         lessons: section.lessons.filter((lesson) => {
-          const hay = `${lesson.title} ${stripTags(lessonHtml(lesson.file))}`.toLowerCase()
+          const hay = `${lesson.title} ${stripTags(lesson.html)}`.toLowerCase()
           return hay.includes(query) || section.title.toLowerCase().includes(query)
         }),
       }))
       .filter((section) => section.lessons.length > 0)
-  }, [query])
+  }, [query, course])
 
   const selected = allLessons.find((lesson) => lesson.id === selectedId) || allLessons[0]
 

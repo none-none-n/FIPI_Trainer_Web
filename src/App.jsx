@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Moon, Search, Settings as SettingsIcon, Sun } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import Welcome from './components/Welcome'
+import UpdateBanner from './components/UpdateBanner'
 import { Toast } from './components/Common'
 import { VIEW_TITLES } from './lib/constants'
 import { todayText } from './lib/format'
@@ -48,6 +49,8 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [toast, setToast] = useState('')
   const [welcome, setWelcome] = useState(false)
+  const [theory, setTheory] = useState(null)
+  const [update, setUpdate] = useState(null)
   const toastTimer = useRef(null)
   const audioRef = useRef(null)
 
@@ -64,7 +67,20 @@ export default function App() {
     setFavorites(new Set(payload.favorites || []))
     setStats(payload.stats || null)
     setVariants(payload.variants || [])
+    setTheory(payload.theory || null)
   }
+
+  useEffect(() => {
+    const offUpdate = window.api.onUpdate((payload) => setUpdate((prev) => ({ ...prev, ...payload })))
+    const offContent = window.api.onContent((content) => {
+      setTheory(content)
+      showToast('Теория и задания обновлены')
+    })
+    return () => {
+      offUpdate()
+      offContent()
+    }
+  }, [showToast])
 
   useEffect(() => {
     let cancelled = false
@@ -244,7 +260,7 @@ export default function App() {
   } else if (view === 'formulas') {
     content = <Formulas onToast={showToast} />
   } else if (view === 'theory') {
-    content = <Theory onToast={showToast} />
+    content = theory ? <Theory key={theory.version} course={theory} onToast={showToast} /> : null
   } else if (view === 'settings') {
     content = (
       <Settings
@@ -315,6 +331,7 @@ export default function App() {
         </main>
       </div>
 
+      <UpdateBanner update={update} onInstall={() => window.api.installUpdate()} />
       {toast && <Toast text={toast} />}
       {welcome && (
         <Welcome contacts={boot.contacts} email={boot.complaintEmail} onClose={closeWelcome} />

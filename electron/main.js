@@ -152,6 +152,7 @@ function bootstrapPayload() {
     dailyMap: db.dailyMap(),
     stats: buildStats(),
     variants: db.listVariants(),
+    theory: currentContent(),
     variantProgress: db.variantProgress(),
     contacts: CONTACTS,
     complaintEmail: COMPLAINT_EMAIL,
@@ -243,18 +244,75 @@ function registerIpc() {
 }
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000
+const CONTENT_URL = 'https://raw.githubusercontent.com/none-none-n/FIPI_Trainer_Web/main/public/content/content.json'
+const bundledContentPath = path.join(__dirname, '..', 'dist', 'content', 'content.json')
+const cachedContentPath = path.join(paths.userDir, 'content.json')
+let contentState = null
+let installingUpdate = false
+
+function isValidContent(json) {
+  return Boolean(json) && typeof json.version === 'string' && Array.isArray(json.sections)
+}
+
+function readContentFile(file) {
+  try {
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return isValidContent(json) ? json : null
+  } catch (_) {
+    return null
+  }
+}
+
+function currentContent() {
+  if (!contentState) {
+    const bundled = readContentFile(bundledContentPath)
+    const cached = readContentFile(cachedContentPath)
+    contentState = cached && (!bundled || cached.version > bundled.version) ? cached : bundled
+  }
+  return contentState
+}
+
+async function syncContent() {
+  try {
+    const res = await fetch(CONTENT_URL, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    if (!res.ok) return
+    const json = await res.json()
+    if (!isValidContent(json)) return
+    const current = currentContent()
+    if (current && json.version <= current.version) return
+    fs.writeFileSync(cachedContentPath, JSON.stringify(json))
+    contentState = json
+    mainWindow?.webContents.send('content:updated', json)
+    log('content updated', json.version)
+  } catch (error) {
+    log('content sync skipped', error?.message || String(error))
+  }
+}
 
 function setupUpdates() {
   if (!app.isPackaged) return
+  const send = (payload) => mainWindow?.webContents.send('app:update', payload)
+  let version = ''
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = false
-  autoUpdater.on('update-available', (info) => log('update available', info.version))
+  autoUpdater.on('update-available', (info) => {
+    version = info.version
+    log('update available', version)
+    send({ status: 'available', version })
+  })
+  autoUpdater.on('download-progress', (progress) => {
+    send({ status: 'downloading', version, percent: Math.round(progress.percent) })
+  })
   autoUpdater.on('error', (error) => log('update error', error?.message || String(error)))
   autoUpdater.on('update-downloaded', (info) => {
+    if (installingUpdate) return
+    installingUpdate = true
     log('update downloaded, installing', info.version)
     db.persist()
-    autoUpdater.quitAndInstall(true, true)
+    send({ status: 'ready', version: info.version, seconds: 10 })
+    setTimeout(() => autoUpdater.quitAndInstall(true, true), 10000)
   })
+  ipcMain.handle('app:installUpdate', () => autoUpdater.quitAndInstall(true, true))
   const check = () => autoUpdater.checkForUpdates().catch((error) => log('update check skipped', error?.message || String(error)))
   check()
   setInterval(check, UPDATE_INTERVAL_MS)
@@ -272,6 +330,8 @@ app.whenReady().then(async () => {
     createWindow()
     log('window created')
     setupUpdates()
+    syncContent()
+    setInterval(syncContent, UPDATE_INTERVAL_MS)
   } catch (error) {
     log('FATAL', error?.stack || String(error))
     dialog.showErrorBox('Ошибка запуска', String(error?.stack || error))

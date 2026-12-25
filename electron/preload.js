@@ -1,6 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
+function subscribe(channel, callback) {
+  const listener = (_event, payload) => callback(payload)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
 contextBridge.exposeInMainWorld('api', {
+  onUpdate: (callback) => subscribe('app:update', callback),
+  onContent: (callback) => subscribe('content:updated', callback),
+  installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
   bootstrap: () => ipcRenderer.invoke('app:bootstrap'),
   setConfig: (patch) => ipcRenderer.invoke('app:setConfig', patch),
   addAttempt: (input) => ipcRenderer.invoke('attempt:add', input),
