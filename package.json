@@ -1,6 +1,6 @@
 {
   "name": "fipi-trainer-web",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "private": true,
   "description": "ФИПИ · Тренажёр ЕГЭ 2027 (физика) — Electron + React",
   "main": "electron/main.js",
